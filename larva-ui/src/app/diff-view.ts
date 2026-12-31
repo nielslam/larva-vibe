@@ -13,12 +13,14 @@ import { DiffRow, Fold, diffLines, foldRows } from './diff';
         <span class="key key-exp">Expected</span>
         <span class="key key-act">Actual</span>
         @if (changes() === 0) {
-          <span class="muted">No line differences{{ ignoreWs() ? ' (whitespace ignored)' : '' }}: Larva compares the structure, see the message above.</span>
+          <span class="muted">No line differences{{ ignoreWs() ? ' (whitespace ignored)' : '' }}: Larva compares the structure, not the layout.</span>
         } @else {
           <span class="muted">{{ changes() }} {{ changes() === 1 ? 'line differs' : 'lines differ' }}</span>
         }
       </span>
-      <ff-toggle [checked]="ignoreWs()" (checkedChange)="ignoreWs.set($event)">Ignore whitespace</ff-toggle>
+      @if (options()) {
+        <ff-toggle [checked]="ignoreWs()" (checkedChange)="ignoreWs.set($event)">Ignore whitespace</ff-toggle>
+      }
     </div>
     <div class="diff" role="table" aria-label="Expected versus actual">
       <div class="row head" role="row">
@@ -77,6 +79,8 @@ export class DiffView {
   readonly actual = input.required<string>();
   readonly expectedLabel = input('');
   readonly actualLabel = input('');
+  /** Technische schakelaars (witruimte) alleen tonen in Advanced. */
+  readonly options = input(false);
   protected readonly ignoreWs = signal(true);
   private readonly expandAll = signal(false);
 

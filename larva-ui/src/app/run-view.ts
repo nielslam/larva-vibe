@@ -5,7 +5,8 @@ import { firstValueFrom } from 'rxjs';
 import { LarvaApi, ResultStatus, ScenarioResult, StepResult } from './api';
 import { DiffView } from './diff-view';
 import { Store } from './store';
-import { duration, stepLabel, tone, statusLabel } from './format';
+import { baseName, duration, stepLabel, stepSentence, tone, statusLabel } from './format';
+import { ignoredParts, whatsWrong, WhatsWrong } from './explain';
 
 /** Resultaat van een run: samenvatting, gefaalde scenario's eerst, per scenario een stappentijdlijn met diff. */
 @Component({
@@ -26,12 +27,15 @@ export class RunView {
   protected readonly rawOutput = signal<string | null>(null);
   protected readonly rawShown = signal(false);
   protected readonly compareOptions = [
-    { value: 'prepared', label: 'As compared (ignores applied)' },
-    { value: 'original', label: 'Original' },
+    { value: 'prepared', label: 'As Larva compared it' },
+    { value: 'original', label: 'Raw files' },
   ];
 
   protected readonly duration = duration;
   protected readonly stepLabel = stepLabel;
+  protected readonly stepSentence = stepSentence;
+  protected readonly baseName = baseName;
+  protected readonly copied = signal<string | null>(null);
   protected readonly tone = tone;
   protected readonly statusLabel = statusLabel;
 
@@ -120,6 +124,23 @@ export class RunView {
 
   protected failedStep(s: ScenarioResult): StepResult | undefined {
     return s.steps.find((st) => st.status === 'FAILED');
+  }
+
+  private readonly whyCache = new WeakMap<StepResult, WhatsWrong>();
+  protected why(step: StepResult): WhatsWrong {
+    let w = this.whyCache.get(step);
+    if (!w) this.whyCache.set(step, (w = whatsWrong(step)));
+    return w;
+  }
+
+  protected ignored(step: StepResult): string[] {
+    return ignoredParts(step);
+  }
+
+  protected async copy(text: string, id: string): Promise<void> {
+    await navigator.clipboard?.writeText(text);
+    this.copied.set(id);
+    setTimeout(() => this.copied.set(null), 1500);
   }
 
   protected stepTone(status: ResultStatus): string {

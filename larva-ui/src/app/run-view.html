@@ -110,20 +110,22 @@
   <li class="scenario" [id]="anchor(s.id)" [class]="'scenario ' + s.status">
     <button type="button" class="sc-head" [attr.aria-expanded]="isOpen(s)" (click)="toggle(s)">
       <span class="chev" aria-hidden="true">{{ isOpen(s) ? '▾' : '▸' }}</span>
-      <ff-tag [tone]="tone(s.status)">{{ statusLabel(s.status) }}</ff-tag>
-      <span class="sc-id">{{ s.id }}</span>
-      <span class="sc-desc">{{ s.description }}</span>
+      <span class="sc-mark" [class]="'sc-mark ' + s.status" aria-hidden="true">
+        @switch (s.status) { @case ('FAILED') { ✕ } @case ('RUNNING') { ◐ } @case ('PENDING') { ○ } @default { ✓ } }
+      </span>
+      <span class="sc-title">
+        <span class="sc-desc">{{ s.description || s.id }}</span>
+        <span class="sc-id">{{ s.id }}</span>
+      </span>
       <span class="sc-time">{{ duration(s.durationMs) }}</span>
     </button>
-    @if (!isOpen(s) && s.status === 'FAILED' && failedStep(s); as fs) {
-      <p class="sc-why">Step {{ fs.index }} · {{ stepLabel(fs) }} <code>{{ fs.target }}</code>: {{ fs.diffMessage ? 'the result differs from what was expected' : (fs.message ?? 'failed') }}</p>
+    @if (s.status === 'FAILED' && failedStep(s); as fs) {
+      <p class="sc-why">
+        <strong>What’s wrong:</strong> {{ why(fs).sentence }}@if (why(fs).more > 0) {<span class="muted"> (and {{ why(fs).more }} more {{ why(fs).more === 1 ? 'difference' : 'differences' }})</span>}.
+      </p>
     }
     @if (isOpen(s)) {
       <div class="sc-body">
-        <div class="sc-tools">
-          <button ff-button variant="ghost" size="sm" (click)="store.openScenario(s.id)">Scenario details</button>
-          <button ff-button variant="ghost" size="sm" [disabled]="store.running()" (click)="store.run([s.id], s.id)">Run only this</button>
-        </div>
         @if (s.warnings.length > 0) {
           <ul class="warnings">
             @for (w of s.warnings; track $index) { <li>{{ w }}</li> }
@@ -142,28 +144,34 @@
                 }
               </span>
               <div class="step-card">
-                <div class="step-head">
-                  <span class="kind">{{ stepLabel(step) }}</span>
-                  <code class="target">{{ step.target }}</code>
-                  @if (step.file || step.value) {
-                    <span class="file">{{ step.inline ? 'inline' : (step.file ?? step.value) }}</span>
+                <div class="step-head" [title]="step.action + ' ' + step.target + (step.file ? ' · ' + step.file : '')">
+                  <span class="sentence">{{ stepSentence(step) }}</span>
+                  @if (store.advanced()) {
+                    <code class="tech">{{ step.target }}{{ step.file ? ' · ' + step.file : '' }}</code>
                   }
-                  @if (step.status === 'FAILED') { <ff-tag tone="error">✕ Failed</ff-tag> }
                   @if (step.status === 'SKIPPED') { <span class="muted small">not run</span> }
                   <span class="step-time">{{ duration(step.durationMs) }}</span>
                 </div>
 
                 @if (step.status === 'FAILED') {
                   @if (step.compared) {
+                    <div class="diff-tools">
+                      @if (ignored(step).length > 0) {
+                        <span class="ignored" title="Larva leaves these parts out of the comparison; see the scenario details">
+                          Ignored:
+                          @for (i of ignored(step); track i) { <span class="chip">{{ i }}</span> }
+                        </span>
+                      }
+                      @if (store.advanced()) {
+                        <ff-segmented-control [options]="compareOptions" [value]="compareMode()" (valueChange)="compareMode.set($event === 'original' ? 'original' : 'prepared')" aria-label="Which version to compare" />
+                      }
+                      <span class="spacer"></span>
+                      <button ff-button variant="ghost" size="sm" (click)="copy(step.actual ?? '', s.id)">{{ copied() === s.id ? 'Copied ✓' : 'Copy actual result' }}</button>
+                    </div>
                     @if (store.advanced()) {
                       <p class="larva-msg"><span class="muted">Larva says:</span> {{ step.diffMessage }}</p>
-                    } @else {
-                      <p class="explain">The {{ step.target }} returned something different from <code>{{ step.file ?? 'the expected value' }}</code>. Differences are highlighted; ignored parts show as <code>IGNORE</code>.</p>
                     }
-                    <div class="compare-mode">
-                      <ff-segmented-control [options]="compareOptions" [value]="compareMode()" (valueChange)="compareMode.set($event === 'original' ? 'original' : 'prepared')" aria-label="Which version to compare" />
-                    </div>
-                    <lv-diff-view [expected]="expected(step)" [actual]="actual(step)" [expectedLabel]="step.file ?? ''" actualLabel="from the run" />
+                    <lv-diff-view [expected]="expected(step)" [actual]="actual(step)" [expectedLabel]="baseName(step.file)" actualLabel="what came back" [options]="store.advanced()" />
                   } @else {
                     <pre class="step-error">{{ step.message }}</pre>
                   }
@@ -189,6 +197,10 @@
         @if (s.message && store.advanced()) {
           <p class="muted small">{{ s.message }}</p>
         }
+        <div class="sc-tools">
+          <button ff-button variant="secondary" size="sm" (click)="store.openScenario(s.id)">Open scenario details</button>
+          <button ff-button variant="ghost" size="sm" [disabled]="store.running()" (click)="store.run([s.id], s.id)">Run only this</button>
+        </div>
       </div>
     }
   </li>
