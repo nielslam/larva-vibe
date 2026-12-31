@@ -1,0 +1,4 @@
+<order id="C-300">
+  <line sku="stapler" qty="2" price="12.00"/>
+  <line sku="paper" qty="4" price="4.10"/>
+</order>

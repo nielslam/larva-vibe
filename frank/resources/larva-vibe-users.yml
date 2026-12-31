@@ -1,0 +1,5 @@
+# Lokale, synthetische accounts voor Larva Vibe (alleen 127.0.0.1). Niet voor productie.
+users:
+  - {username: admin, password: "admin", roles: [IbisAdmin, IbisDataAdmin, IbisTester, IbisObserver]}
+  - {username: tester, password: "tester", roles: [IbisTester]}
+  - {username: observer, password: "observer", roles: [IbisObserver]}

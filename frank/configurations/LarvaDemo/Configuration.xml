@@ -1,0 +1,22 @@
+<Configuration>
+  <!-- Larva Vibe: synthetische adapters om de nieuwe Larva-UI mee te laten zien. Alle data is verzonnen. -->
+  <Adapter name="OrderTotal" description="Rekent het totaal van een synthetische bestelling uit, met verwerkingstijdstip">
+    <Receiver name="OrderTotalService">
+      <JavaListener name="LarvaDemoOrderTotal" serviceName="LarvaDemo-orders"/>
+    </Receiver>
+    <Pipeline>
+      <Exits><Exit name="EXIT" state="SUCCESS"/></Exits>
+      <XsltPipe name="Total" styleSheetName="order-total.xsl"/>
+    </Pipeline>
+  </Adapter>
+
+  <Adapter name="JsonEcho" description="Geeft het ontvangen JSON-bericht ongewijzigd terug">
+    <Receiver name="JsonEchoService">
+      <JavaListener name="LarvaDemoJsonEcho" serviceName="LarvaDemo-json"/>
+    </Receiver>
+    <Pipeline>
+      <Exits><Exit name="EXIT" state="SUCCESS"/></Exits>
+      <EchoPipe name="Echo"/>
+    </Pipeline>
+  </Adapter>
+</Configuration>

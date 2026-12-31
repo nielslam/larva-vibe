@@ -1,0 +1,36 @@
+# Larva Vibe: één Frank!Framework 10.3.0 met de Larva REST-API-extensie en voorbeeldscenario's.
+#
+#   docker compose up -d --build
+#   http://127.0.0.1:18086/iaf/larva-vibe/   (nieuwe UI, admin / admin)
+#   http://127.0.0.1:18086/iaf/larva-api/    (REST-API)
+#   http://127.0.0.1:18086/iaf/larva/        (klassieke Larva)
+name: larva-vibe
+services:
+  frank:
+    build: .
+    image: larva-vibe-frank:local
+    ports:
+      - "127.0.0.1:${LARVA_VIBE_PORT:-18086}:8080"
+    volumes:
+      - ./frank/resources:/opt/frank/resources:ro
+      - ./frank/configurations:/opt/frank/configurations:ro
+      - ./frank/larva:/opt/frank/larva:ro
+    environment:
+      instance.name: LarvaVibe
+      dtap.stage: LOC
+      configurations.directory.autoLoad: "true"
+      application.security.http.authentication: "true"
+      application.security.console.authentication.type: YML
+      application.security.console.authentication.file: larva-vibe-users.yml
+      # Larva: scenario root(s)
+      scenariosroot1.directory: /opt/frank/larva/
+      scenariosroot1.description: Larva Vibe examples
+      scenariosroot.default: Larva Vibe examples
+      larva.timeout: "10000"
+      # Eén YML-authenticator voor de klassieke LarvaServlet, de nieuwe API en de UI (allemaal rol IbisTester).
+      application.security.http.authenticators: vibeYml
+      application.security.http.authenticators.vibeYml.type: YML
+      application.security.http.authenticators.vibeYml.file: larva-vibe-users.yml
+      servlet.LarvaServlet.authenticator: vibeYml
+      servlet.LarvaApiServlet.authenticator: vibeYml
+      servlet.LarvaVibeUiServlet.authenticator: vibeYml

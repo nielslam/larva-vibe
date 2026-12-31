@@ -1,0 +1,28 @@
+<Configuration>
+  <!-- Synthetische testschermen voor issue #11. Alle invoer en uitvoer is verzonnen testdata. -->
+  <Adapter name="GreetingEcho" description="Geeft een synthetische begroeting terug met de opgegeven sessiesleutel">
+    <Receiver name="GreetingService">
+      <JavaListener name="TestingDemoGreeting" serviceName="TestingDemo-greeting"/>
+    </Receiver>
+    <Receiver name="GreetingWebService">
+      <WebServiceListener name="TestingDemo-greeting-ws" serviceNamespaceURI="urn:testingdemo:greeting" soap="false"/>
+    </Receiver>
+    <Pipeline>
+      <Exits><Exit name="EXIT" state="SUCCESS"/></Exits>
+      <FixedResultPipe name="Greeting" returnString="&lt;greeting kanaal=&quot;KANAAL&quot;&gt;Hallo PERSOON&lt;/greeting&gt;" replaceFixedParams="true">
+        <Param name="PERSOON" xpathExpression="/person/name" defaultValue="onbekend"/>
+        <Param name="KANAAL" sessionKey="kanaal" defaultValue="standaard"/>
+      </FixedResultPipe>
+    </Pipeline>
+  </Adapter>
+
+  <Adapter name="RejectingCheck" description="Weigert elk synthetisch bericht, voor een zichtbare foutuitkomst">
+    <Receiver name="RejectingService">
+      <JavaListener name="TestingDemoRejecting" serviceName="TestingDemo-rejecting"/>
+    </Receiver>
+    <Pipeline>
+      <Exits><Exit name="EXIT" state="SUCCESS"/></Exits>
+      <ExceptionPipe name="Reject"/>
+    </Pipeline>
+  </Adapter>
+</Configuration>
