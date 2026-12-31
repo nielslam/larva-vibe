@@ -1,0 +1,30 @@
+Larva Vibe
+Copyright 2026 Niels Lam / WeAreFrank! en bijdragers
+Licensed under the Apache License, Version 2.0 (zie LICENSE).
+
+Vibe-coded proof of concept, gebouwd met AI-agents (Claude Code). Geen officieel
+Frank!Framework-product en niet bedoeld voor productie.
+
+Dit project bouwt voort op het Frank!Framework:
+
+  frankframework/frankframework, tag v10.3.0, https://github.com/frankframework/frankframework
+  Copyright WeAreFrank! en bijdragers
+  Licensed under the Apache License, Version 2.0 (the "License"); you may not use
+  this file except in compliance with the License. You may obtain a copy of the
+  License at http://www.apache.org/licenses/LICENSE-2.0.
+
+  Unless required by applicable law or agreed to in writing, software distributed
+  under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR
+  CONDITIONS OF ANY KIND, either express or implied.
+
+Afgeleid van het Frank!Framework:
+  - larva-api gebruikt de publieke Larva-klassen (LarvaTool, LarvaConfig, TestRunStatus,
+    ScenarioRunner, Scenario, Step, TestExecutionObserver, PlainTextScenarioOutputRenderer,
+    LarvaWriter) en volgt het registratiepatroon van LarvaServlet (@IbisInitializer +
+    AbstractHttpServlet). Er is geen frameworkcode gekopieerd of gewijzigd.
+  - De Docker-image is gebaseerd op frankframework/frankframework:10.3.0.
+  - De synthetische TestingDemo-configuratie en -scenario's komen uit Frank!Console Vibe.
+
+De UI gebruikt de Frank!Framework UI-library (@frankframework/ui-angular en
+@frankframework/ui-styles, https://github.com/frankframework/ui, Apache-2.0), als
+gevendorde tarballs gebouwd van https://github.com/nielslam/ui @ bda7b96.
