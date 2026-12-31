@@ -1,0 +1,346 @@
+openapi: 3.1.0
+info:
+  title: Larva Vibe REST API
+  version: 0.1.0
+  summary: JSON-API voor Larva, de scenariotesttool van het Frank!Framework (proof of concept).
+  description: |
+    Vibe-coded proof of concept, geen officiële Frank!Framework-API. Draait als extensie-jar in
+    Frank!Framework 10.3.0 en gebruikt Larva's eigen klassen (TestRunStatus, ScenarioRunner, TestExecutionObserver).
+
+    Authenticatie: dezelfde als de klassieke LarvaServlet. De servlet staat geregistreerd met rol `IbisTester`
+    en authenticator `servlet.LarvaApiServlet.authenticator`; daarnaast controleert de API de rol zelf nog
+    (`larva.api.enforceTesterRole`, standaard `true`).
+
+    Scenario-id's zijn het pad binnen de scenario root zonder `.properties`, bijvoorbeeld `Orders/scenario03`.
+    Waarden van sleutels die op geheimen lijken (password, secret, token, credential, apikey, authalias …) worden
+    gemaskeerd als `******`. De API wijzigt nooit scenariobestanden (geen autosave).
+  license:
+    name: Apache-2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0
+servers:
+  - url: http://127.0.0.1:18086/iaf/larva-api
+    description: Larva Vibe-container (docker compose)
+  - url: http://127.0.0.1:4320/iaf/larva-api
+    description: Angular-dev-server-proxy (voegt zelf Basic-auth toe)
+security:
+  - basicAuth: []
+paths:
+  /info:
+    get:
+      summary: API- en frameworkinformatie, standaardwaarden en logniveaus
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Info' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /roots:
+    get:
+      summary: Scenario roots (scenariosrootN.directory / .description)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Root' }
+  /scenarios:
+    get:
+      summary: Boom met mappen en scenario's van één root
+      parameters:
+        - $ref: '#/components/parameters/root'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ScenarioList' }
+        '404': { $ref: '#/components/responses/Error' }
+  /scenario:
+    get:
+      summary: Eén scenario met geparste stappen, acties (targets) en ignores (alleen lezen)
+      parameters:
+        - $ref: '#/components/parameters/root'
+        - name: id
+          in: query
+          required: true
+          schema: { type: string, examples: [Orders/scenario02] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ScenarioDetail' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /runs:
+    get:
+      summary: Laatste runs (nieuwste eerst), alleen in het geheugen
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/RunSummary' }
+    post:
+      summary: Start een run (asynchroon); runs lopen na elkaar
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RunRequest' }
+            examples:
+              all: { value: {} }
+              folder: { value: { scenarios: [Orders] } }
+              rerun: { value: { scenarios: [Orders/scenario03], label: 'Rerun failed (1)' } }
+      responses:
+        '202':
+          description: Run ingepland
+          headers:
+            Location: { schema: { type: string }, description: URL van de run }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RunSummary' }
+        '400': { $ref: '#/components/responses/Error' }
+  /runs/{id}:
+    get:
+      summary: Voortgang en resultaten van een run (per scenario en stap, incl. verwacht vs. werkelijk)
+      parameters:
+        - $ref: '#/components/parameters/runId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RunDetail' }
+        '404': { $ref: '#/components/responses/Error' }
+  /runs/{id}/output:
+    get:
+      summary: Ruwe tekstuitvoer van Larva (PlainTextScenarioOutputRenderer) op het gekozen logniveau
+      parameters:
+        - $ref: '#/components/parameters/runId'
+      responses:
+        '200':
+          description: OK
+          content:
+            text/plain:
+              schema: { type: string }
+  /runs/{id}/events:
+    get:
+      summary: Server-Sent Events met voortgang (event `progress`, afsluitend `done`), data = RunSummary
+      parameters:
+        - $ref: '#/components/parameters/runId'
+      responses:
+        '200':
+          description: Eventstream
+          content:
+            text/event-stream:
+              schema: { type: string }
+components:
+  securitySchemes:
+    basicAuth:
+      type: http
+      scheme: basic
+  parameters:
+    root:
+      name: root
+      in: query
+      required: false
+      description: Naam (description) van de scenario root; standaard scenariosroot.default
+      schema: { type: string }
+    runId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, examples: [run-3-mybii8v3] }
+  responses:
+    Unauthorized:
+      description: Niet ingelogd
+    Forbidden:
+      description: Geen IbisTester-rol
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Error:
+      description: Fout
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Error:
+      type: object
+      properties:
+        status: { type: integer }
+        error: { type: string }
+    Info:
+      type: object
+      properties:
+        api: { type: string }
+        apiVersion: { type: string }
+        frameworkVersion: { type: string }
+        instanceName: { type: string }
+        defaultTimeoutMs: { type: integer }
+        defaultLogLevel: { type: string }
+        logLevels: { type: array, items: { type: string } }
+        maxRunsKept: { type: integer }
+    Root:
+      type: object
+      properties:
+        name: { type: string }
+        directory: { type: string }
+        exists: { type: boolean }
+        default: { type: boolean }
+    ScenarioList:
+      type: object
+      properties:
+        root: { type: string }
+        directory: { type: string }
+        tree: { $ref: '#/components/schemas/Folder' }
+        messages: { type: array, items: { type: string } }
+    Folder:
+      type: object
+      properties:
+        type: { const: folder }
+        name: { type: string }
+        path: { type: string }
+        scenarioCount: { type: integer }
+        children:
+          type: array
+          items:
+            oneOf:
+              - $ref: '#/components/schemas/Folder'
+              - $ref: '#/components/schemas/ScenarioSummary'
+    ScenarioSummary:
+      type: object
+      properties:
+        type: { const: scenario }
+        id: { type: string }
+        name: { type: string }
+        description: { type: string }
+        warnings: { type: array, items: { type: string } }
+    ScenarioDetail:
+      allOf:
+        - $ref: '#/components/schemas/ScenarioSummary'
+        - type: object
+          properties:
+            file: { type: string }
+            stepError: { type: string }
+            steps: { type: array, items: { $ref: '#/components/schemas/Step' } }
+            actions:
+              type: array
+              items:
+                type: object
+                properties:
+                  name: { type: string }
+                  className: { type: string }
+                  settings: { type: object, additionalProperties: { type: string } }
+            ignores:
+              type: array
+              items:
+                type: object
+                properties:
+                  type: { type: string, examples: [ignoreContentBetweenKeys] }
+                  key: { type: string }
+                  value: { type: string }
+            scenarioProperties: { type: object, additionalProperties: { type: string } }
+    Step:
+      type: object
+      properties:
+        index: { type: [integer, 'null'], description: 'null = controle na afloop (achtergebleven berichten)' }
+        key: { type: string, examples: [step2.adapter.OrderTotal.read] }
+        target: { type: string, examples: [adapter.OrderTotal] }
+        action: { type: string, enum: [read, write, readline, writeline, check] }
+        direction: { type: string, enum: [read, write] }
+        inline: { type: boolean }
+        ignore: { type: boolean }
+        value: { type: string }
+        file: { type: string, description: Pad relatief aan de root }
+        content: { type: [string, 'null'], description: 'Bestandsinhoud (max. 200.000 tekens; alleen binnen de root)' }
+        parameters: { type: object, additionalProperties: { type: string } }
+    RunRequest:
+      type: object
+      properties:
+        root: { type: string }
+        scenarios:
+          type: array
+          description: Scenario-id's en/of mappen; leeg = alle scenario's van de root
+          items: { type: string }
+        logLevel: { type: string, description: 'Een van /info.logLevels', default: wrong pipeline messages prepared for diff }
+        timeoutMs: { type: integer, minimum: 100, maximum: 600000, description: 'Standaard larva.timeout' }
+        multiThreaded: { type: boolean, default: false }
+        label: { type: string }
+    RunSummary:
+      type: object
+      properties:
+        id: { type: string }
+        label: { type: [string, 'null'] }
+        root: { type: string }
+        status: { type: string, enum: [QUEUED, RUNNING, DONE, ERROR] }
+        error: { type: [string, 'null'] }
+        options: { type: object }
+        createdAt: { type: string, format: date-time }
+        startedAt: { type: [string, 'null'], format: date-time }
+        finishedAt: { type: [string, 'null'], format: date-time }
+        durationMs: { type: [integer, 'null'] }
+        counts:
+          type: object
+          properties:
+            total: { type: integer }
+            passed: { type: integer }
+            failed: { type: integer }
+            autosaved: { type: integer }
+            done: { type: integer }
+        currentScenario: { type: [string, 'null'] }
+        failedScenarios: { type: array, items: { type: string } }
+        version: { type: integer, description: Verhoogt bij elke wijziging (handig bij pollen) }
+    RunDetail:
+      allOf:
+        - $ref: '#/components/schemas/RunSummary'
+        - type: object
+          properties:
+            scenarios:
+              type: array
+              items:
+                type: object
+                properties:
+                  id: { type: string }
+                  description: { type: string }
+                  status: { type: string, enum: [PENDING, RUNNING, OK, FAILED, AUTOSAVED] }
+                  message: { type: [string, 'null'] }
+                  durationMs: { type: [integer, 'null'] }
+                  warnings: { type: array, items: { type: string } }
+                  steps:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/Step'
+                        - type: object
+                          properties:
+                            status: { type: string, enum: [SKIPPED, RUNNING, OK, FAILED, AUTOSAVED] }
+                            message: { type: string }
+                            durationMs: { type: integer }
+                            compared: { type: boolean }
+                            diffMessage: { type: string, description: Larva's eigen verschilmelding (XMLUnit of tekst) }
+                            expected: { type: string }
+                            expectedPrepared: { type: string, description: Na toepassen van de ignores }
+                            actual: { type: string }
+                            actualPrepared: { type: string }
+                            messages:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  description: { type: string }
+                                  content: { type: string }
+            messages:
+              type: array
+              items:
+                type: object
+                properties:
+                  level: { type: string }
+                  message: { type: string }
