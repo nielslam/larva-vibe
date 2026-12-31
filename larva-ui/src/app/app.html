@@ -38,18 +38,22 @@
         <ff-select [options]="rootOptions()" [value]="store.root()" (valueChange)="$event && store.chooseRoot($event)" aria-label="Scenario root" />
       }
       <div #searchBox class="search">
-        <ff-search [value]="store.search()" (valueChange)="store.search.set($event)" placeholder="Search scenarios  ( / )" aria-label="Search scenarios" />
+        <ff-search [value]="store.search()" (valueChange)="store.search.set($event)" placeholder="Find a scenario  ( / )" aria-label="Search scenarios" />
       </div>
       <div class="select-row">
-        <span class="muted">{{ store.selectionCount() }} of {{ store.allScenarios().length }} selected</span>
-        <span>
-          <button type="button" class="link" (click)="selectVisible(true)">All</button>
-          ·
-          <button type="button" class="link" (click)="selectVisible(false)">None</button>
-          @if (store.currentRun()?.failedScenarios?.length) {
-            · <button type="button" class="link" (click)="store.selectOnly(store.currentRun()!.failedScenarios)">Failed</button>
-          }
-        </span>
+        @if (store.selectMode()) {
+          <span class="muted">{{ store.selectionCount() }} ticked ·
+            <button type="button" class="link" (click)="selectVisible(true)">all</button> ·
+            <button type="button" class="link" (click)="selectVisible(false)">none</button>
+            @if (store.currentRun()?.failedScenarios?.length) {
+              · <button type="button" class="link" (click)="store.selectOnly(store.currentRun()!.failedScenarios)">failed</button>
+            }
+          </span>
+          <button type="button" class="link" (click)="store.selectMode.set(false)">Done</button>
+        } @else {
+          <span class="muted">{{ store.search() ? store.visibleIds().length + ' of ' : '' }}{{ store.allScenarios().length }} scenarios</span>
+          <button type="button" class="link" (click)="store.selectMode.set(true)" title="Tick a custom set of scenarios to run">Pick a few…</button>
+        }
       </div>
     </div>
     <div class="tree-scroll">
@@ -73,10 +77,10 @@
           <ff-toggle [checked]="store.multiThreaded()" (checkedChange)="store.multiThreaded.set($event)">Run folders in parallel</ff-toggle>
         </div>
       }
-      <button ff-button size="lg" class="run-btn" [loading]="store.starting()" [disabled]="store.selectionCount() === 0 || store.running()" (click)="store.run()">
-        ▶ {{ store.running() ? 'Running…' : runLabel() }}
+      <button ff-button size="lg" class="run-btn" [loading]="store.starting()" [disabled]="store.runTarget().length === 0 || store.running()" (click)="store.run()">
+        ▶ {{ store.running() ? 'Running…' : store.runLabel() }}
       </button>
-      <p class="kbd-hint"><kbd ff-kbd>R</kbd> run · <kbd ff-kbd>F</kbd> rerun failed · <kbd ff-kbd>?</kbd> all shortcuts</p>
+      <p class="kbd-hint">Press <kbd ff-kbd>R</kbd> to run · hover a row and press ▶ to run just that</p>
     </div>
   </aside>
 

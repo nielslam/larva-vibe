@@ -57,14 +57,6 @@ export class App {
     return this.store.roots().map((r) => ({ value: r.name, label: r.exists ? r.name : `${r.name} (missing)` }));
   }
 
-  protected runLabel(): string {
-    const n = this.store.selectionCount();
-    const all = this.store.allScenarios().length;
-    if (n === 0) return 'Select scenarios to run';
-    if (n === all) return all === 1 ? 'Run the scenario' : `Run all ${all} scenarios`;
-    return n === 1 ? 'Run 1 scenario' : `Run ${n} scenarios`;
-  }
-
   protected selectVisible(on: boolean): void {
     const ids = this.store.visibleIds();
     if (on) this.store.toggle(ids, true);

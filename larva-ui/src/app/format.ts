@@ -61,3 +61,27 @@ export function statusLabel(status: ResultStatus | string): string {
       return status;
   }
 }
+
+/** "adapter.OrderTotal" → "OrderTotal": het laatste stuk van de actienaam leest het prettigst. */
+export function shortTarget(target: string | null | undefined): string {
+  if (!target) return '';
+  const parts = target.split('.');
+  return parts.length > 1 ? parts.slice(1).join('.') : target;
+}
+
+/** "Orders/scenario03/in.xml" → "in.xml". */
+export function baseName(path: string | null | undefined): string {
+  if (!path) return '';
+  return path.split(/[\\/]/).pop() ?? path;
+}
+
+/** Stap in gewone taal: "Sends in.xml to OrderTotal" / "Expects out.xml back from OrderTotal". */
+export function stepSentence(step: StepInfo): string {
+  const target = shortTarget(step.target);
+  if (step.index === null) return `Afterwards: ${step.action ?? ''} ${target}`.trim();
+  const what = step.inline ? (step.direction === 'read' ? 'a short value' : 'a short message') : baseName(step.file ?? step.value) || 'a message';
+  const a = step.action ?? '';
+  if (step.direction === 'write' || a.startsWith('write')) return `Sends ${what} to ${target}`;
+  if (step.direction === 'read' || a.startsWith('read')) return `Expects ${what} back from ${target}`;
+  return `${a} ${target}`.trim();
+}
