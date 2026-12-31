@@ -57,6 +57,8 @@ export class Store {
 
   readonly selected = signal<ReadonlySet<string>>(new Set());
   readonly search = signal('');
+  /** Kiesmodus: alleen dan zijn er vinkjes. Anders draait Run alles (of alles wat de zoekterm toont). */
+  readonly selectMode = signal(false);
   readonly collapsed = signal<ReadonlySet<string>>(new Set());
 
   readonly view = signal<View>('home');
@@ -124,6 +126,38 @@ export class Store {
   });
 
   readonly selectionCount = computed(() => this.selected().size);
+
+  /** Wat de grote Run-knop nu draait: de selectie (kiesmodus), de zoekresultaten, of alles. */
+  readonly runTarget = computed<string[]>(() => {
+    if (this.selectMode()) return this.allScenarios().map((s) => s.id).filter((id) => this.selected().has(id));
+    if (this.search().trim()) return this.visibleIds();
+    return this.allScenarios().map((s) => s.id);
+  });
+
+  readonly runLabel = computed(() => {
+    const n = this.runTarget().length;
+    const all = this.allScenarios().length;
+    if (n === 0) return this.selectMode() ? 'Tick scenarios to run' : 'Nothing to run';
+    if (n === all) return all === 1 ? 'Run the scenario' : `Run all ${all}`;
+    if (this.selectMode()) return n === 1 ? 'Run 1 selected' : `Run ${n} selected`;
+    return n === 1 ? 'Run 1 match' : `Run ${n} matches`;
+  });
+
+  /** Uitslag per scenario over de bewaarde runs heen, oud → nieuw (alleen afgeronde runs). */
+  readonly trend = computed(() => {
+    const all = this.allScenarios().map((s) => s.id);
+    const m = new Map<string, ('ok' | 'fail')[]>();
+    for (const r of [...this.runs()].reverse()) {
+      if (r.status !== 'DONE' || r.root !== (this.root() ?? r.root)) continue;
+      const failed = new Set(r.failedScenarios);
+      for (const id of r.options.selection.length ? r.options.selection : all) {
+        const list = m.get(id) ?? [];
+        list.push(failed.has(id) ? 'fail' : 'ok');
+        m.set(id, list);
+      }
+    }
+    return m;
+  });
   readonly running = computed(() => {
     const r = this.currentRun();
     return !!r && (r.status === 'RUNNING' || r.status === 'QUEUED');
@@ -214,7 +248,7 @@ export class Store {
   // ---- runs --------------------------------------------------------------------------------------------
 
   async run(ids?: string[], label?: string): Promise<void> {
-    const scenarios = ids ?? this.allScenarios().map((s) => s.id).filter((id) => this.selected().has(id));
+    const scenarios = ids ?? this.runTarget();
     if (scenarios.length === 0 || this.starting()) return;
     this.starting.set(true);
     try {

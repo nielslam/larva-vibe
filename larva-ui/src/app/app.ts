@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, ElementRef, HostListener, inject, viewChild } from '@angular/core';
-import { FfAppLogo, FfButton, FfKbd, FfPageBanner, FfSearch, FfSelect, FfSkeleton, FfTag, FfToggle } from '@frankframework/ui-angular';
+import { ChangeDetectionStrategy, Component, computed, ElementRef, HostListener, inject, viewChild } from '@angular/core';
+import { FfAppLogo, FfButton, FfKbd, FfPageBanner, FfSearch, FfSelect, FfSkeleton, FfToggle } from '@frankframework/ui-angular';
 import { RunView } from './run-view';
 import { ScenarioDetailView } from './scenario-detail';
 import { ScenarioTree } from './scenario-tree';
@@ -17,7 +17,6 @@ import { duration, statusLabel, tone } from './format';
     FfSearch,
     FfSelect,
     FfSkeleton,
-    FfTag,
     FfToggle,
     RunView,
     ScenarioDetailView,
@@ -45,6 +44,21 @@ export class App {
     { value: '120000', label: '2 minutes' },
   ];
 
+  /** Matrix scenario × run (oud → nieuw) uit de run-samenvattingen; geen API-wijziging nodig. */
+  protected readonly matrix = computed(() => {
+    const runs = [...this.store.runs()].filter((r) => r.status === 'DONE' && r.root === this.store.root()).reverse().slice(-30);
+    const all = this.store.allScenarios();
+    const rows = all.map((sc) => ({
+      id: sc.id,
+      label: sc.description || sc.id,
+      cells: runs.map((r) => {
+        const inRun = r.options.selection.length === 0 || r.options.selection.includes(sc.id);
+        return !inRun ? 'skip' : r.failedScenarios.includes(sc.id) ? 'fail' : 'ok';
+      }),
+    }));
+    return { runs, rows };
+  });
+
   constructor() {
     void this.store.init();
   }
@@ -55,14 +69,6 @@ export class App {
 
   protected rootOptions(): { value: string; label: string }[] {
     return this.store.roots().map((r) => ({ value: r.name, label: r.exists ? r.name : `${r.name} (missing)` }));
-  }
-
-  protected runLabel(): string {
-    const n = this.store.selectionCount();
-    const all = this.store.allScenarios().length;
-    if (n === 0) return 'Select scenarios to run';
-    if (n === all) return all === 1 ? 'Run the scenario' : `Run all ${all} scenarios`;
-    return n === 1 ? 'Run 1 scenario' : `Run ${n} scenarios`;
   }
 
   protected selectVisible(on: boolean): void {

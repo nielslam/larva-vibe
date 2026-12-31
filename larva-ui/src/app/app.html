@@ -38,18 +38,22 @@
         <ff-select [options]="rootOptions()" [value]="store.root()" (valueChange)="$event && store.chooseRoot($event)" aria-label="Scenario root" />
       }
       <div #searchBox class="search">
-        <ff-search [value]="store.search()" (valueChange)="store.search.set($event)" placeholder="Search scenarios  ( / )" aria-label="Search scenarios" />
+        <ff-search [value]="store.search()" (valueChange)="store.search.set($event)" placeholder="Find a scenario  ( / )" aria-label="Search scenarios" />
       </div>
       <div class="select-row">
-        <span class="muted">{{ store.selectionCount() }} of {{ store.allScenarios().length }} selected</span>
-        <span>
-          <button type="button" class="link" (click)="selectVisible(true)">All</button>
-          ·
-          <button type="button" class="link" (click)="selectVisible(false)">None</button>
-          @if (store.currentRun()?.failedScenarios?.length) {
-            · <button type="button" class="link" (click)="store.selectOnly(store.currentRun()!.failedScenarios)">Failed</button>
-          }
-        </span>
+        @if (store.selectMode()) {
+          <span class="muted">{{ store.selectionCount() }} ticked ·
+            <button type="button" class="link" (click)="selectVisible(true)">all</button> ·
+            <button type="button" class="link" (click)="selectVisible(false)">none</button>
+            @if (store.currentRun()?.failedScenarios?.length) {
+              · <button type="button" class="link" (click)="store.selectOnly(store.currentRun()!.failedScenarios)">failed</button>
+            }
+          </span>
+          <button type="button" class="link" (click)="store.selectMode.set(false)">Done</button>
+        } @else {
+          <span class="muted">{{ store.search() ? store.visibleIds().length + ' of ' : '' }}{{ store.allScenarios().length }} scenarios</span>
+          <button type="button" class="link" (click)="store.selectMode.set(true)" title="Tick a custom set of scenarios to run">Pick a few…</button>
+        }
       </div>
     </div>
     <div class="tree-scroll">
@@ -73,10 +77,10 @@
           <ff-toggle [checked]="store.multiThreaded()" (checkedChange)="store.multiThreaded.set($event)">Run folders in parallel</ff-toggle>
         </div>
       }
-      <button ff-button size="lg" class="run-btn" [loading]="store.starting()" [disabled]="store.selectionCount() === 0 || store.running()" (click)="store.run()">
-        ▶ {{ store.running() ? 'Running…' : runLabel() }}
+      <button ff-button size="lg" class="run-btn" [loading]="store.starting()" [disabled]="store.runTarget().length === 0 || store.running()" (click)="store.run()">
+        ▶ {{ store.running() ? 'Running…' : store.runLabel() }}
       </button>
-      <p class="kbd-hint"><kbd ff-kbd>R</kbd> run · <kbd ff-kbd>F</kbd> rerun failed · <kbd ff-kbd>?</kbd> all shortcuts</p>
+      <p class="kbd-hint">Press <kbd ff-kbd>R</kbd> to run · hover a row and press ▶ to run just that</p>
     </div>
   </aside>
 
@@ -86,28 +90,44 @@
         <lv-scenario-detail />
       }
       @case ('history') {
-        <h1 class="page-title">Run history</h1>
-        <p class="muted">The last {{ store.info()?.maxRunsKept ?? 25 }} runs, kept in memory by the Frank!Framework until it restarts.</p>
+        <h1 class="page-title">History</h1>
+        <p class="muted">The last {{ store.info()?.maxRunsKept ?? 25 }} runs, kept until the Frank!Framework restarts. Click a run to open it.</p>
         @if (store.runs().length === 0) {
           <div class="empty">
-            <p><strong>No runs yet.</strong> Pick scenarios on the left and press Run.</p>
+            <p><strong>No runs yet.</strong> Press <kbd ff-kbd>R</kbd> or the Run button to run all scenarios.</p>
           </div>
         } @else {
           <ul class="history">
             @for (r of store.runs(); track r.id) {
               <li>
                 <button type="button" class="history-row" [class.current]="store.currentRun()?.id === r.id" (click)="store.openRun(r.id)">
-                  <ff-tag [tone]="r.counts.failed > 0 ? 'error' : tone(r.status)">
-                    {{ r.status === 'DONE' ? (r.counts.failed > 0 ? '✕ ' + r.counts.failed + ' failed' : '✓ All passed') : statusLabel(r.status) }}
-                  </ff-tag>
+                  <span class="h-mark" [class.bad]="r.counts.failed > 0 || r.status === 'ERROR'" aria-hidden="true">{{ r.status === 'DONE' ? (r.counts.failed > 0 ? '✕' : '✓') : r.status === 'ERROR' ? '!' : '◐' }}</span>
                   <span class="h-label">{{ r.label ?? r.id }}</span>
-                  <span class="muted">{{ r.counts.passed }}/{{ r.counts.total }} passed</span>
-                  <span class="muted">{{ r.createdAt | date: 'd MMM HH:mm:ss' }}</span>
-                  <span class="muted">{{ duration(r.durationMs) }}</span>
+                  <span class="h-result" [class.bad]="r.counts.failed > 0">
+                    {{ r.status === 'DONE' ? (r.counts.failed > 0 ? r.counts.failed + ' of ' + r.counts.total + ' failed' : 'all ' + r.counts.total + ' passed') : statusLabel(r.status) }}
+                  </span>
+                  <span class="muted">{{ r.createdAt | date: 'd MMM HH:mm' }} · {{ duration(r.durationMs) }}</span>
                 </button>
               </li>
             }
           </ul>
+
+          @if (matrix().runs.length > 1) {
+            <h2 class="sub-title">Per scenario</h2>
+            <p class="muted">Each square is one run, oldest on the left. Spot scenarios that keep failing or flip-flop.</p>
+            <div class="matrix" role="table" aria-label="Pass or fail per scenario per run">
+              @for (row of matrix().rows; track row.id) {
+                <div class="m-row" role="row">
+                  <button type="button" class="m-name" role="rowheader" (click)="store.openScenario(row.id)" [title]="row.id">{{ row.label }}</button>
+                  <span class="m-cells" role="cell">
+                    @for (c of row.cells; track $index) {
+                      <i [class]="c" [title]="c === 'skip' ? 'not in this run' : c === 'ok' ? 'passed' : 'failed'"></i>
+                    }
+                  </span>
+                </div>
+              }
+            </div>
+          }
         }
       }
       @case ('run') {
@@ -115,28 +135,30 @@
       }
       @default {
         <section class="intro">
-          <h1>Test your Frank! with Larva</h1>
+          <p class="eyebrow">Larva · scenario tests for the Frank!Framework</p>
+          <h1>Check that your Frank! still does what it should</h1>
           <p class="lead">
-            Larva is the scenario test tool of the Frank!Framework. A <strong>scenario</strong> sends a message to an adapter
-            and checks that the answer matches an <strong>expected file</strong>. Run them after every change to see at a glance
-            whether your integrations still do what they should.
+            Each scenario sends a message to an adapter and compares the answer with an expected file.
+            @if (store.allScenarios().length > 0) {
+              You have <strong>{{ store.allScenarios().length }}</strong> {{ store.allScenarios().length === 1 ? 'scenario' : 'scenarios' }} ready.
+            }
           </p>
-          <ol class="how">
-            <li><span class="n">1</span><div><strong>Pick scenarios</strong><br />Tick folders or single scenarios on the left. Click a name to see its steps.</div></li>
-            <li><span class="n">2</span><div><strong>Press Run</strong><br />Progress shows live. Larva runs each scenario step by step.</div></li>
-            <li><span class="n">3</span><div><strong>Read the result</strong><br />Failures come first, with expected and actual side by side. Fix, then <em>Rerun failed</em>.</div></li>
-          </ol>
-          @if (store.allScenarios().length === 0 && !store.loadingTree()) {
+          @if (store.allScenarios().length > 0) {
+            <div class="start">
+              <button ff-button size="lg" [loading]="store.starting()" (click)="store.run()">▶ {{ store.runLabel() }}</button>
+              <span class="muted">or click a scenario on the left to see what it does</span>
+            </div>
+          } @else if (!store.loadingTree()) {
             <ff-page-banner status="info" title="No scenarios found in this scenario root">
               Put <code>.properties</code> scenario files under the directory of <code>scenariosroot1.directory</code>; see the README.
             </ff-page-banner>
           }
           <p class="links">
-            Learn more in the <a href="https://frank-manual.readthedocs.io/en/latest/testing/larva/larva.html" target="_blank" rel="noopener">Frank!Manual</a>
+            <a href="https://frank-manual.readthedocs.io/en/latest/testing/larva/larva.html" target="_blank" rel="noopener">Frank!Manual</a>
             · <a href="/iaf/larva/" target="_blank" rel="noopener">Classic Larva page</a>
             · <a href="https://github.com/nielslam/larva-vibe" target="_blank" rel="noopener">About Larva Vibe</a>
+            · a vibe-coded proof of concept, not an official product
           </p>
-          <p class="poc">Larva Vibe is a vibe-coded proof of concept, not an official Frank!Framework product.</p>
         </section>
       }
     }
