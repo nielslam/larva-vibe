@@ -1,0 +1,159 @@
+<header class="top">
+  <a class="brand" href="./" aria-label="Larva Vibe home">
+    <ff-app-logo product="frank" />
+    <span class="brand-text">
+      <span><strong>Larva</strong>&nbsp;<span class="vibe">Vibe</span></span>
+      <small>{{ store.info()?.instanceName ?? 'Frank!Framework' }} · {{ store.info()?.frameworkVersion ?? '' }}</small>
+    </span>
+  </a>
+  <nav class="views" aria-label="Views">
+    <button type="button" class="view-tab" [attr.aria-current]="store.view() === 'run' || store.view() === 'home' ? 'page' : null" (click)="store.view.set(store.currentRun() ? 'run' : 'home')">
+      Results
+    </button>
+    <button type="button" class="view-tab" [attr.aria-current]="store.view() === 'history' ? 'page' : null" (click)="store.view.set('history'); store.loadRuns()">
+      History @if (store.runs().length) { <span class="count">{{ store.runs().length }}</span> }
+    </button>
+  </nav>
+  <div class="top-tools">
+    <ff-toggle [checked]="store.advanced()" (checkedChange)="store.advanced.set($event)" title="Shortcut: A">Advanced</ff-toggle>
+    <button type="button" class="icon-btn" (click)="toggleTheme()" [attr.aria-label]="store.theme() === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'" title="Theme (T)">
+      {{ store.theme() === 'dark' ? '☀' : '☾' }}
+    </button>
+    <button type="button" class="icon-btn" (click)="openHelp()" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button>
+  </div>
+</header>
+
+@if (store.error(); as err) {
+  <div class="banner">
+    <ff-page-banner status="error" [title]="err">
+      <button ff-button variant="secondary" size="sm" (click)="store.init()">Try again</button>
+    </ff-page-banner>
+  </div>
+}
+
+<div class="layout">
+  <aside class="browser" aria-label="Scenario browser">
+    <div class="browser-head">
+      @if (store.roots().length > 1) {
+        <ff-select [options]="rootOptions()" [value]="store.root()" (valueChange)="$event && store.chooseRoot($event)" aria-label="Scenario root" />
+      }
+      <div #searchBox class="search">
+        <ff-search [value]="store.search()" (valueChange)="store.search.set($event)" placeholder="Search scenarios  ( / )" aria-label="Search scenarios" />
+      </div>
+      <div class="select-row">
+        <span class="muted">{{ store.selectionCount() }} of {{ store.allScenarios().length }} selected</span>
+        <span>
+          <button type="button" class="link" (click)="selectVisible(true)">All</button>
+          ·
+          <button type="button" class="link" (click)="selectVisible(false)">None</button>
+          @if (store.currentRun()?.failedScenarios?.length) {
+            · <button type="button" class="link" (click)="store.selectOnly(store.currentRun()!.failedScenarios)">Failed</button>
+          }
+        </span>
+      </div>
+    </div>
+    <div class="tree-scroll">
+      @if (store.loadingTree() && !store.list()) {
+        <ff-skeleton shape="block" />
+      } @else {
+        <lv-scenario-tree />
+      }
+    </div>
+    <div class="run-box">
+      @if (store.advanced()) {
+        <div class="adv">
+          <label>
+            <span>Log level</span>
+            <ff-select [options]="logLevelOptions()" [value]="store.logLevel() ?? store.info()?.defaultLogLevel ?? null" (valueChange)="store.logLevel.set($event)" aria-label="Log level" />
+          </label>
+          <label>
+            <span>Wait timeout</span>
+            <ff-select [options]="timeoutOptions" [value]="store.timeoutMs()?.toString() ?? ''" (valueChange)="store.timeoutMs.set($event ? +$event : null)" aria-label="Wait timeout" />
+          </label>
+          <ff-toggle [checked]="store.multiThreaded()" (checkedChange)="store.multiThreaded.set($event)">Run folders in parallel</ff-toggle>
+        </div>
+      }
+      <button ff-button size="lg" class="run-btn" [loading]="store.starting()" [disabled]="store.selectionCount() === 0 || store.running()" (click)="store.run()">
+        ▶ {{ store.running() ? 'Running…' : runLabel() }}
+      </button>
+      <p class="kbd-hint"><kbd ff-kbd>R</kbd> run · <kbd ff-kbd>F</kbd> rerun failed · <kbd ff-kbd>?</kbd> all shortcuts</p>
+    </div>
+  </aside>
+
+  <main class="main" id="main">
+    @switch (store.view()) {
+      @case ('scenario') {
+        <lv-scenario-detail />
+      }
+      @case ('history') {
+        <h1 class="page-title">Run history</h1>
+        <p class="muted">The last {{ store.info()?.maxRunsKept ?? 25 }} runs, kept in memory by the Frank!Framework until it restarts.</p>
+        @if (store.runs().length === 0) {
+          <div class="empty">
+            <p><strong>No runs yet.</strong> Pick scenarios on the left and press Run.</p>
+          </div>
+        } @else {
+          <ul class="history">
+            @for (r of store.runs(); track r.id) {
+              <li>
+                <button type="button" class="history-row" [class.current]="store.currentRun()?.id === r.id" (click)="store.openRun(r.id)">
+                  <ff-tag [tone]="r.counts.failed > 0 ? 'error' : tone(r.status)">
+                    {{ r.status === 'DONE' ? (r.counts.failed > 0 ? '✕ ' + r.counts.failed + ' failed' : '✓ All passed') : statusLabel(r.status) }}
+                  </ff-tag>
+                  <span class="h-label">{{ r.label ?? r.id }}</span>
+                  <span class="muted">{{ r.counts.passed }}/{{ r.counts.total }} passed</span>
+                  <span class="muted">{{ r.createdAt | date: 'd MMM HH:mm:ss' }}</span>
+                  <span class="muted">{{ duration(r.durationMs) }}</span>
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      }
+      @case ('run') {
+        <lv-run-view />
+      }
+      @default {
+        <section class="intro">
+          <h1>Test your Frank! with Larva</h1>
+          <p class="lead">
+            Larva is the scenario test tool of the Frank!Framework. A <strong>scenario</strong> sends a message to an adapter
+            and checks that the answer matches an <strong>expected file</strong>. Run them after every change to see at a glance
+            whether your integrations still do what they should.
+          </p>
+          <ol class="how">
+            <li><span class="n">1</span><div><strong>Pick scenarios</strong><br />Tick folders or single scenarios on the left. Click a name to see its steps.</div></li>
+            <li><span class="n">2</span><div><strong>Press Run</strong><br />Progress shows live. Larva runs each scenario step by step.</div></li>
+            <li><span class="n">3</span><div><strong>Read the result</strong><br />Failures come first, with expected and actual side by side. Fix, then <em>Rerun failed</em>.</div></li>
+          </ol>
+          @if (store.allScenarios().length === 0 && !store.loadingTree()) {
+            <ff-page-banner status="info" title="No scenarios found in this scenario root">
+              Put <code>.properties</code> scenario files under the directory of <code>scenariosroot1.directory</code>; see the README.
+            </ff-page-banner>
+          }
+          <p class="links">
+            Learn more in the <a href="https://frank-manual.readthedocs.io/en/latest/testing/larva/larva.html" target="_blank" rel="noopener">Frank!Manual</a>
+            · <a href="/iaf/larva/" target="_blank" rel="noopener">Classic Larva page</a>
+            · <a href="https://github.com/nielslam/larva-vibe" target="_blank" rel="noopener">About Larva Vibe</a>
+          </p>
+          <p class="poc">Larva Vibe is a vibe-coded proof of concept, not an official Frank!Framework product.</p>
+        </section>
+      }
+    }
+  </main>
+</div>
+
+<dialog #help class="help" (click)="$event.target === help && help.close()" aria-labelledby="help-title">
+  <h2 id="help-title">Keyboard shortcuts</h2>
+  <dl>
+    <dt><kbd ff-kbd>R</kbd> or <kbd ff-kbd>Ctrl</kbd>+<kbd ff-kbd>Enter</kbd></dt><dd>Run the selected scenarios</dd>
+    <dt><kbd ff-kbd>F</kbd></dt><dd>Rerun only the failed scenarios</dd>
+    <dt><kbd ff-kbd>J</kbd> / <kbd ff-kbd>K</kbd></dt><dd>Next / previous failed scenario</dd>
+    <dt><kbd ff-kbd>/</kbd></dt><dd>Search scenarios</dd>
+    <dt><kbd ff-kbd>H</kbd></dt><dd>Run history</dd>
+    <dt><kbd ff-kbd>A</kbd></dt><dd>Toggle Advanced (log level, timeout, raw output)</dd>
+    <dt><kbd ff-kbd>T</kbd></dt><dd>Light or dark theme</dd>
+    <dt><kbd ff-kbd>Esc</kbd></dt><dd>Back to the results</dd>
+  </dl>
+  <form method="dialog"><button ff-button variant="secondary">Close</button></form>
+</dialog>

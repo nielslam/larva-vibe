@@ -1,0 +1,195 @@
+@if (run(); as r) {
+  <section class="summary" [class]="'summary ' + overall()" aria-live="polite">
+    <div class="summary-main">
+      <span class="big-mark" aria-hidden="true">
+        @switch (overall()) {
+          @case ('ok') { ✓ }
+          @case ('failed') { ✕ }
+          @case ('error') { ! }
+          @default { <span class="spin"></span> }
+        }
+      </span>
+      <div class="summary-text">
+        <h1>{{ headline() }}</h1>
+        <p class="meta">
+          {{ r.label ?? 'Run' }} · {{ r.root }} · started {{ r.createdAt | date: 'HH:mm:ss' }}
+          @if (r.durationMs !== null) { · {{ duration(r.durationMs) }} }
+          @if (r.currentScenario) { · now: <code>{{ r.currentScenario }}</code> }
+        </p>
+      </div>
+      <div class="summary-actions">
+        @if (r.failedScenarios.length > 0 && !store.running()) {
+          <button ff-button (click)="store.rerunFailed()" [loading]="store.starting()" title="Shortcut: F">
+            Rerun failed ({{ r.failedScenarios.length }})
+          </button>
+        }
+        <button ff-button variant="secondary" [disabled]="store.running() || store.starting()" (click)="store.run(r.scenarios.map(s => s.id), r.label ?? undefined)">
+          Run again
+        </button>
+      </div>
+    </div>
+
+    <div class="bar" role="img" [attr.aria-label]="r.counts.passed + ' passed, ' + r.counts.failed + ' failed, ' + (r.counts.total - r.counts.done) + ' to go'">
+      <span class="seg ok" [style.width.%]="pct(r.counts.passed + r.counts.autosaved)"></span>
+      <span class="seg failed" [style.width.%]="pct(r.counts.failed)"></span>
+      @if (store.running()) {
+        <span class="seg busy" [style.width.%]="pct(1)"></span>
+      }
+    </div>
+    <ul class="counts">
+      <li><strong>{{ r.counts.passed + r.counts.autosaved }}</strong> passed</li>
+      <li [class.bad]="r.counts.failed > 0"><strong>{{ r.counts.failed }}</strong> failed</li>
+      @if (r.counts.total - r.counts.done > 0) {
+        <li><strong>{{ r.counts.total - r.counts.done }}</strong> to go</li>
+      }
+    </ul>
+
+    @if (r.error) {
+      <p class="run-error">{{ r.error }}</p>
+    }
+    @if (store.advanced() && r.messages.length > 0) {
+      <details class="messages">
+        <summary>{{ r.messages.length }} Larva {{ r.messages.length === 1 ? 'message' : 'messages' }}</summary>
+        <ul>
+          @for (m of r.messages; track $index) {
+            <li><ff-tag [tone]="m.level === 'ERROR' ? 'error' : 'warning'">{{ m.level }}</ff-tag> <pre>{{ m.message }}</pre></li>
+          }
+        </ul>
+      </details>
+    }
+  </section>
+
+  @if (store.advanced()) {
+    <section class="raw">
+      <div class="raw-head">
+        <button ff-button variant="ghost" size="sm" (click)="toggleRaw()">{{ rawShown() ? 'Hide' : 'Show' }} raw Larva output</button>
+        <span class="muted">Log level <code>{{ r.options.logLevel }}</code> · timeout {{ duration(r.options.timeoutMs) }}{{ r.options.multiThreaded ? ' · multi-threaded' : '' }}</span>
+        @if (rawShown()) {
+          <button ff-button variant="ghost" size="sm" (click)="copyRaw()">Copy</button>
+        }
+      </div>
+      @if (rawShown()) {
+        <pre class="raw-text">{{ rawOutput() ?? 'Loading…' }}</pre>
+      }
+    </section>
+  }
+
+  @if (failed().length > 0) {
+    <h2 class="group-title bad">Failed <span class="n">{{ failed().length }}</span> <span class="hint">J / K to step through</span></h2>
+    <ul class="scenarios">
+      @for (s of failed(); track s.id) {
+        <ng-container *ngTemplateOutlet="scenarioTpl; context: { $implicit: s }" />
+      }
+    </ul>
+  }
+  @if (active().length > 0) {
+    <h2 class="group-title">In progress <span class="n">{{ active().length }}</span></h2>
+    <ul class="scenarios">
+      @for (s of active(); track s.id) {
+        <ng-container *ngTemplateOutlet="scenarioTpl; context: { $implicit: s }" />
+      }
+    </ul>
+  }
+  @if (passed().length > 0) {
+    <h2 class="group-title ok">
+      <button type="button" class="group-toggle" [attr.aria-expanded]="showPassed() || failed().length === 0" (click)="showPassed.set(!showPassed())">
+        {{ showPassed() || failed().length === 0 ? '▾' : '▸' }} Passed <span class="n">{{ passed().length }}</span>
+      </button>
+    </h2>
+    @if (showPassed() || failed().length === 0) {
+      <ul class="scenarios">
+        @for (s of passed(); track s.id) {
+          <ng-container *ngTemplateOutlet="scenarioTpl; context: { $implicit: s }" />
+        }
+      </ul>
+    }
+  }
+}
+
+<ng-template #scenarioTpl let-s>
+  <li class="scenario" [id]="anchor(s.id)" [class]="'scenario ' + s.status">
+    <button type="button" class="sc-head" [attr.aria-expanded]="isOpen(s)" (click)="toggle(s)">
+      <span class="chev" aria-hidden="true">{{ isOpen(s) ? '▾' : '▸' }}</span>
+      <ff-tag [tone]="tone(s.status)">{{ statusLabel(s.status) }}</ff-tag>
+      <span class="sc-id">{{ s.id }}</span>
+      <span class="sc-desc">{{ s.description }}</span>
+      <span class="sc-time">{{ duration(s.durationMs) }}</span>
+    </button>
+    @if (!isOpen(s) && s.status === 'FAILED' && failedStep(s); as fs) {
+      <p class="sc-why">Step {{ fs.index }} · {{ stepLabel(fs) }} <code>{{ fs.target }}</code>: {{ fs.diffMessage ? 'the result differs from what was expected' : (fs.message ?? 'failed') }}</p>
+    }
+    @if (isOpen(s)) {
+      <div class="sc-body">
+        <div class="sc-tools">
+          <button ff-button variant="ghost" size="sm" (click)="store.openScenario(s.id)">Scenario details</button>
+          <button ff-button variant="ghost" size="sm" [disabled]="store.running()" (click)="store.run([s.id], s.id)">Run only this</button>
+        </div>
+        @if (s.warnings.length > 0) {
+          <ul class="warnings">
+            @for (w of s.warnings; track $index) { <li>{{ w }}</li> }
+          </ul>
+        }
+        <ol class="timeline">
+          @for (step of s.steps; track $index) {
+            <li class="step" [class]="'step ' + stepTone(step.status)">
+              <span class="marker" aria-hidden="true">
+                @switch (step.status) {
+                  @case ('OK') { ✓ }
+                  @case ('AUTOSAVED') { ✓ }
+                  @case ('FAILED') { ✕ }
+                  @case ('RUNNING') { ◐ }
+                  @default { {{ step.index ?? '·' }} }
+                }
+              </span>
+              <div class="step-card">
+                <div class="step-head">
+                  <span class="kind">{{ stepLabel(step) }}</span>
+                  <code class="target">{{ step.target }}</code>
+                  @if (step.file || step.value) {
+                    <span class="file">{{ step.inline ? 'inline' : (step.file ?? step.value) }}</span>
+                  }
+                  @if (step.status === 'FAILED') { <ff-tag tone="error">✕ Failed</ff-tag> }
+                  @if (step.status === 'SKIPPED') { <span class="muted small">not run</span> }
+                  <span class="step-time">{{ duration(step.durationMs) }}</span>
+                </div>
+
+                @if (step.status === 'FAILED') {
+                  @if (step.compared) {
+                    @if (store.advanced()) {
+                      <p class="larva-msg"><span class="muted">Larva says:</span> {{ step.diffMessage }}</p>
+                    } @else {
+                      <p class="explain">The {{ step.target }} returned something different from <code>{{ step.file ?? 'the expected value' }}</code>. Differences are highlighted; ignored parts show as <code>IGNORE</code>.</p>
+                    }
+                    <div class="compare-mode">
+                      <ff-segmented-control [options]="compareOptions" [value]="compareMode()" (valueChange)="compareMode.set($event === 'original' ? 'original' : 'prepared')" aria-label="Which version to compare" />
+                    </div>
+                    <lv-diff-view [expected]="expected(step)" [actual]="actual(step)" [expectedLabel]="step.file ?? ''" actualLabel="from the run" />
+                  } @else {
+                    <pre class="step-error">{{ step.message }}</pre>
+                  }
+                } @else if (step.status === 'OK' && step.actual && store.advanced()) {
+                  <details class="peek">
+                    <summary>Actual result</summary>
+                    <pre>{{ step.actual }}</pre>
+                  </details>
+                }
+                @if (store.advanced() && step.messages?.length) {
+                  <details class="peek">
+                    <summary>{{ step.messages!.length }} step {{ step.messages!.length === 1 ? 'message' : 'messages' }}</summary>
+                    @for (m of step.messages!; track $index) {
+                      <p class="muted small">{{ m.description }}</p>
+                      <pre>{{ m.content }}</pre>
+                    }
+                  </details>
+                }
+              </div>
+            </li>
+          }
+        </ol>
+        @if (s.message && store.advanced()) {
+          <p class="muted small">{{ s.message }}</p>
+        }
+      </div>
+    }
+  </li>
+</ng-template>

@@ -1,0 +1,33 @@
+/*
+ * Larva Vibe — op de WeAreFrank / Frank!Framework UI-library (zelfde aanpak als Frank!Console Vibe):
+ * precompiled ui.css in CSS-lagen; onze eigen globale stijlen in de laag `app`, tussen de preflight
+ * (`base`) en de componentklassen van de library (`utilities`). Scoped componentstijlen winnen van alles.
+ */
+@layer properties, theme, base, app, components, utilities;
+@import '@frankframework/ui-styles/fonts.css';
+@import '@frankframework/ui-styles/ui.css';
+
+:root {
+  /* Diffkleuren: rustig, op library-tokens. */
+  --lv-del: var(--ff-color-status-error-bg);
+  --lv-del-strong: color-mix(in srgb, var(--ff-color-status-error-solid) 35%, transparent);
+  --lv-add: var(--ff-color-status-success-bg);
+  --lv-add-strong: color-mix(in srgb, var(--ff-color-status-success-solid) 35%, transparent);
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+@layer app {
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--ff-color-bg-canvas);
+    color: var(--ff-color-text-primary);
+    font: var(--ff-text-size-body, 0.875rem) / 1.5 var(--ff-font-family-sans);
+  }
+  h1, h2, h3 { font-family: var(--ff-font-heading); line-height: 1.25; }
+  code { font-family: var(--ff-font-family-mono); font-size: 0.92em; }
+  :focus-visible { outline: 2px solid var(--ff-color-focus-ring); outline-offset: 2px; }
+}
