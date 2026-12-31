@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, ElementRef, HostListener, inject, viewChild } from '@angular/core';
-import { FfAppLogo, FfButton, FfKbd, FfPageBanner, FfSearch, FfSelect, FfSkeleton, FfTag, FfToggle } from '@frankframework/ui-angular';
+import { ChangeDetectionStrategy, Component, computed, ElementRef, HostListener, inject, viewChild } from '@angular/core';
+import { FfAppLogo, FfButton, FfKbd, FfPageBanner, FfSearch, FfSelect, FfSkeleton, FfToggle } from '@frankframework/ui-angular';
 import { RunView } from './run-view';
 import { ScenarioDetailView } from './scenario-detail';
 import { ScenarioTree } from './scenario-tree';
@@ -17,7 +17,6 @@ import { duration, statusLabel, tone } from './format';
     FfSearch,
     FfSelect,
     FfSkeleton,
-    FfTag,
     FfToggle,
     RunView,
     ScenarioDetailView,
@@ -44,6 +43,21 @@ export class App {
     { value: '30000', label: '30 seconds' },
     { value: '120000', label: '2 minutes' },
   ];
+
+  /** Matrix scenario × run (oud → nieuw) uit de run-samenvattingen; geen API-wijziging nodig. */
+  protected readonly matrix = computed(() => {
+    const runs = [...this.store.runs()].filter((r) => r.status === 'DONE' && r.root === this.store.root()).reverse().slice(-30);
+    const all = this.store.allScenarios();
+    const rows = all.map((sc) => ({
+      id: sc.id,
+      label: sc.description || sc.id,
+      cells: runs.map((r) => {
+        const inRun = r.options.selection.length === 0 || r.options.selection.includes(sc.id);
+        return !inRun ? 'skip' : r.failedScenarios.includes(sc.id) ? 'fail' : 'ok';
+      }),
+    }));
+    return { runs, rows };
+  });
 
   constructor() {
     void this.store.init();

@@ -12,7 +12,10 @@
       <div class="summary-text">
         <h1>{{ headline() }}</h1>
         <p class="meta">
-          {{ r.label ?? 'Run' }} · {{ r.root }} · started {{ r.createdAt | date: 'HH:mm:ss' }}
+          <strong class="ok-n">{{ r.counts.passed + r.counts.autosaved }} passed</strong>
+          · <strong [class.bad]="r.counts.failed > 0">{{ r.counts.failed }} failed</strong>
+          @if (r.counts.total - r.counts.done > 0) { · {{ r.counts.total - r.counts.done }} to go }
+          · {{ r.label ?? 'Run' }} · {{ r.createdAt | date: 'HH:mm' }}
           @if (r.durationMs !== null) { · {{ duration(r.durationMs) }} }
           @if (r.currentScenario) { · now: <code>{{ r.currentScenario }}</code> }
         </p>
@@ -36,13 +39,6 @@
         <span class="seg busy" [style.width.%]="pct(1)"></span>
       }
     </div>
-    <ul class="counts">
-      <li><strong>{{ r.counts.passed + r.counts.autosaved }}</strong> passed</li>
-      <li [class.bad]="r.counts.failed > 0"><strong>{{ r.counts.failed }}</strong> failed</li>
-      @if (r.counts.total - r.counts.done > 0) {
-        <li><strong>{{ r.counts.total - r.counts.done }}</strong> to go</li>
-      }
-    </ul>
 
     @if (r.error) {
       <p class="run-error">{{ r.error }}</p>

@@ -1,10 +1,10 @@
 :host { display: block; }
-.summary { position: sticky; top: 64px; z-index: 5; box-shadow: 0 6px 16px -12px rgb(0 0 0 / 0.3); border: 1px solid var(--ff-color-border-default); border-radius: var(--ff-radius-card); background: var(--ff-color-bg-surface); padding: var(--ff-space-4) var(--ff-space-5); border-inline-start: 6px solid var(--ff-color-border-control); }
+.summary { position: sticky; top: 64px; z-index: 5; box-shadow: 0 6px 16px -12px rgb(0 0 0 / 0.3); border: 1px solid var(--ff-color-border-default); border-radius: var(--ff-radius-card); background: var(--ff-color-bg-surface); padding: var(--ff-space-3) var(--ff-space-4); border-inline-start: 6px solid var(--ff-color-border-control); }
 .summary.ok { border-inline-start-color: var(--ff-color-status-success-solid); }
 .summary.failed, .summary.error { border-inline-start-color: var(--ff-color-status-error-solid); }
 .summary.running { border-inline-start-color: var(--ff-color-status-info-solid); }
 .summary-main { display: flex; align-items: center; gap: var(--ff-space-4); flex-wrap: wrap; }
-.big-mark { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%; font-size: 1.5rem; font-weight: 700; flex: none; background: var(--ff-color-bg-subtle); }
+.big-mark { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 50%; font-size: 1.5rem; font-weight: 700; flex: none; background: var(--ff-color-bg-subtle); }
 .ok .big-mark { background: var(--ff-color-status-success-bg); color: var(--ff-color-status-success-fg); }
 .failed .big-mark, .error .big-mark { background: var(--ff-color-status-error-solid); color: var(--ff-color-bg-surface); }
 .spin { width: 1.4rem; height: 1.4rem; border-radius: 50%; border: 3px solid var(--ff-color-status-info-bg); border-top-color: var(--ff-color-status-info-solid); animation: spin 0.9s linear infinite; }
@@ -14,7 +14,9 @@
 h1 { margin: 0; font-size: 1.375rem; }
 .meta { margin: 2px 0 0; color: var(--ff-color-text-secondary); font-size: 0.8125rem; }
 .summary-actions { display: flex; gap: var(--ff-space-2); flex-wrap: wrap; }
-.bar { display: flex; height: 8px; border-radius: 4px; background: var(--ff-color-bg-subtle); overflow: hidden; margin-block: var(--ff-space-4) var(--ff-space-2); }
+.meta strong { color: var(--ff-color-text-primary); font-weight: 600; }
+.meta strong.bad { color: var(--ff-color-status-error-fg); }
+.bar { display: flex; height: 4px; border-radius: 2px; background: var(--ff-color-bg-subtle); overflow: hidden; margin-block: var(--ff-space-3) 0; }
 .seg { height: 100%; transition: width 0.3s ease; }
 .seg.ok { background: var(--ff-color-status-success-solid); }
 .seg.failed { background: var(--ff-color-status-error-solid); }
